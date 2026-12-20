@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>LockNote</title>
+<meta name="description" content="할 일과 메모를 폰과 PC에서 함께 쓰는 LockNote">
+<meta name="theme-color" content="#f3f4f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1d26" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg hidden>
+  <defs>
+    <g id="i-calendar"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></g>
+    <g id="i-grid"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></g>
+    <g id="i-note"><path d="M6.5 3.5h11a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM8 8.5h8M8 12h8M8 15.500h5"/></g>
+    <g id="i-settings"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></g>
+    <g id="i-plus"><path d="M12 5v14M5 12h14"/></g>
+    <g id="i-close"><path d="M6 6l12 12M18 6L6 18"/></g>
+    <g id="i-left"><path d="M14.500 5.500L8 12l6.500 6.500"/></g>
+    <g id="i-right"><path d="M9.500 5.500L16 12l-6.500 6.500"/></g>
+    <g id="i-pin"><path d="M9 3.500h6l-.8 6 3.300 3.500h-11l3.300-3.500zM12 13v7.500"/></g>
+    <g id="i-repeat"><path d="M5 11a5 5 0 0 1 5-5h8.500M16 3.500L18.500 6 16 8.500M19 13a5 5 0 0 1-5 5H5.500M8 15.500L5.500 18 8 20.500"/></g>
+    <g id="i-bell"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.500h4"/></g>
+    <g id="i-warn"><path d="M12 4L21 19.500H3zM12 10v4.500M12 16.800v.2"/></g>
+    <g id="i-search"><circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/></g>
+    <g id="i-trash"><path d="M4.500 6.500h15M9.500 6V3.500h5V6M6.500 6.500l.8 14h9.400l.8-14"/></g>
+  </defs>
+</svg>
+
+<div id="app">
+  <nav id="nav" aria-label="화면">
+    <button data-tab="calendar"><svg viewBox="0 0 24 24" class="icon"><use href="#i-calendar"/></svg><span>캘린더</span></button>
+    <button data-tab="quadrants"><svg viewBox="0 0 24 24" class="icon"><use href="#i-grid"/></svg><span>4분면</span></button>
+    <button data-tab="memos"><svg viewBox="0 0 24 24" class="icon"><use href="#i-note"/></svg><span>메모</span></button>
+    <button data-tab="settings" class="nav-last"><svg viewBox="0 0 24 24" class="icon"><use href="#i-settings"/></svg><span>설정</span></button>
+  </nav>
+
+  <main id="main">
+    <div id="notice" class="banner" hidden></div>
+
+    <section id="view-calendar" class="view" hidden>
+      <header class="bar">
+        <h1 id="month-title"></h1>
+        <button class="icon-button" data-act="month" data-step="-1" aria-label="이전 달"><svg viewBox="0 0 24 24" class="icon"><use href="#i-left"/></svg></button>
+        <button class="icon-button" data-act="month" data-step="1" aria-label="다음 달"><svg viewBox="0 0 24 24" class="icon"><use href="#i-right"/></svg></button>
+        <button class="soft" data-act="today">오늘</button>
+      </header>
+      <div id="yesterday" class="banner" hidden></div>
+      <div id="month" class="card"></div>
+      <div class="card day-card">
+        <header class="bar small">
+          <h2 id="day-title"></h2>
+          <button class="icon-button accent" data-act="new-dated" aria-label="이 날짜에 할 일 추가"><svg viewBox="0 0 24 24" class="icon"><use href="#i-plus"/></svg></button>
+        </header>
+        <div id="day-list" class="list scroll"></div>
+      </div>
+    </section>
+
+    <section id="view-quadrants" class="view" hidden>
+      <header class="bar">
+        <h1>4분면</h1>
+        <label class="switch"><input type="checkbox" id="hide-done"><i></i>완료 항목 숨기기</label>
+      </header>
+      <div class="scroll quad-scroll"><div id="quads"></div></div>
+    </section>
+
+    <section id="view-memos" class="view" hidden>
+      <header class="bar">
+        <h1>메모</h1>
+        <button class="primary" data-act="new-memo"><svg viewBox="0 0 24 24" class="icon"><use href="#i-plus"/></svg>새 메모</button>
+      </header>
+      <div class="filters">
+        <label class="search"><svg viewBox="0 0 24 24" class="icon"><use href="#i-search"/></svg><input type="search" id="search" placeholder="내용이나 태그로 검색 (할 일 포함)" aria-label="검색"></label>
+        <div class="chips" role="group" aria-label="필터">
+          <button data-act="filter" data-pinned="">전체</button>
+          <button data-act="filter" data-pinned="1">고정</button>
+        </div>
+      </div>
+      <div id="memo-list" class="list scroll"></div>
+    </section>
+
+    <section id="view-settings" class="view" hidden>
+      <header class="bar"><h1>설정</h1></header>
+      <div class="scroll settings">
+        <div class="card">
+          <h2>동기화</h2>
+          <p id="sync-unsupported" class="warn-text" hidden>이 브라우저에서는 폴더 동기화를 쓸 수 없습니다. PC의 Edge나 Chrome에서 열어 주세요.</p>
+          <div class="setting"><div><b>동기화 폴더</b><small id="folder-name"></small></div><button class="soft" id="pick-folder" data-act="pick-folder">폴더 선택</button></div>
+          <div class="setting"><div><b>동기화 켜기</b><small>폰 앱이 쓰는 Google Drive의 LockNote 폴더를 골라야 합니다.</small></div><label class="switch"><input type="checkbox" id="sync-on" aria-label="동기화 켜기"><i></i></label></div>
+          <div class="setting"><div><b>마지막 동기화</b><small id="sync-info"></small></div><button class="soft" id="sync-now" data-act="sync-now">지금 동기화</button></div>
+          <div class="setting"><div><b id="conflict-count"></b><small>다른 기기와 삭제·수정이 엇갈린 메모입니다.</small></div><button class="soft" id="conflict-open" data-act="conflict-open">확인하기</button></div>
+          <div class="setting"><div><b>최근 오류</b><small id="sync-error"></small></div></div>
+        </div>
+        <div class="card">
+          <h2>할 일</h2>
+          <div class="setting"><div><b>완료 항목 동작</b></div>
+            <select id="done-behavior" aria-label="완료 항목 동작"><option value="STRIKE">취소선 유지</option><option value="BOTTOM">목록 아래로 이동</option><option value="HIDE">다음 날부터 숨기기</option></select></div>
+          <div class="setting"><div><b>완료한 할 일 모두 삭제</b><small id="done-count"></small></div><button class="danger" id="delete-done" data-act="delete-done">모두 삭제</button></div>
+        </div>
+        <div class="card" id="install-card" hidden>
+          <h2>앱으로 설치</h2>
+          <div class="setting"><div><b>바탕화면과 시작 메뉴에서 열기</b><small>브라우저 창 없이 따로 열리고, 폴더 접근을 매번 묻지 않게 할 수 있습니다.</small></div><button class="primary" data-act="install">설치</button></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="scrim" data-act="close-editor"></div>
+  <aside id="editor" aria-label="편집">
+    <div id="editor-empty"><svg viewBox="0 0 24 24" class="icon big"><use href="#i-note"/></svg><p>할 일이나 메모를 선택하면<br>여기에서 고칠 수 있습니다.</p></div>
+    <form id="editor-form" hidden autocomplete="off">
+      <header class="bar small"><h2 id="editor-title"></h2><button type="button" class="icon-button" data-act="close-editor" aria-label="닫기"><svg viewBox="0 0 24 24" class="icon"><use href="#i-close"/></svg></button></header>
+      <div class="fields">
+        <textarea name="content" aria-label="내용"></textarea>
+        <div class="todo-only pair">
+          <label>날짜<input type="date" name="date" max="9999-12-31"></label>
+          <label>시간<input type="time" name="time"></label>
+        </div>
+        <label class="todo-only">사분면<select name="quadrant"></select></label>
+        <label>태그<input name="tag" list="tags" maxlength="40" placeholder="없음"></label>
+        <datalist id="tags"></datalist>
+        <div class="todo-only pair">
+          <label>반복<select name="repeatRule"><option value="">없음</option><option value="DAILY">매일</option><option value="WEEKLY">매주</option><option value="MONTHLY">매월</option></select></label>
+          <label>알림<select name="reminderMinutesBefore"></select></label>
+        </div>
+        <p class="todo-only hint">알림은 폰에서만 울립니다.</p>
+        <label class="switch"><input type="checkbox" name="isPinned"><i></i>고정</label>
+      </div>
+      <footer><span id="save-state" role="status"></span><button type="button" class="danger" id="editor-delete" data-act="delete"><svg viewBox="0 0 24 24" class="icon"><use href="#i-trash"/></svg>삭제</button></footer>
+    </form>
+  </aside>
+</div>
+
+<div id="toast" role="status" hidden><span></span><button data-act="undo">실행 취소</button></div>
+
+<dialog id="conflict-dialog" aria-labelledby="conflict-title">
+  <h2 id="conflict-title"><svg viewBox="0 0 24 24" class="icon warn"><use href="#i-warn"/></svg>확인이 필요한 메모</h2>
+  <p id="conflict-reason"></p>
+  <blockquote id="conflict-content"></blockquote>
+  <footer><button class="soft" data-act="conflict" data-choice="later">나중에</button><button class="danger" data-act="conflict" data-choice="delete">삭제</button><button class="primary" data-act="conflict" data-choice="keep">유지</button></footer>
+</dialog>
+
+<dialog id="confirm-dialog" aria-labelledby="confirm-text">
+  <p id="confirm-text"></p>
+  <footer><button class="soft" data-act="confirm" data-choice="">취소</button><button class="danger" data-act="confirm" data-choice="1">삭제</button></footer>
+</dialog>
+
+<dialog id="blocked-dialog">
+  <p>LockNote가 다른 창에서 이미 열려 있습니다.</p>
+  <footer><button class="primary" data-act="take-over">이 창에서 열기</button></footer>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
