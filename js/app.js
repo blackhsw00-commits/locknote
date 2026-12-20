@@ -17,7 +17,7 @@ const UNDO_TIME = 3000;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const icon = (name, extra = 'tiny') => `<svg viewBox="0 0 24 24" class="icon ${extra}"><use href="#i-${name}"/></svg>`;
-const canSync = 'showDirectoryPicker' in window;
+const canSync = () => 'showDirectoryPicker' in window;
 
 let db, store, sync, settings;
 /** 4분면에서 끌고 있는 할 일의 uuid */
@@ -130,9 +130,9 @@ function renderMemos() {
 function renderSettings() {
   const s = sync.status;
   const on = settings.syncOn && !!settings.folder;
-  $('sync-unsupported').hidden = canSync;
-  $('pick-folder').disabled = !canSync;
-  $('pick-folder').textContent = settings.folder ? '폴더 변경' : '폴더 선택';
+  $('sync-unsupported').hidden = canSync();
+  $('pick-folder').disabled = !canSync();
+  $('pick-folder').textContent = settings.folder ? '폴더 변경' : '연결하기';
   $('folder-name').textContent = settings.folder ? settings.folder.name : '아직 고르지 않았습니다';
   $('sync-on').checked = on;
   $('sync-on').disabled = !settings.folder;
@@ -339,7 +339,7 @@ function showConflicts() {
   $('conflict-reason').textContent = next.deletedHere
     ? '이 기기에서 삭제했지만 다른 기기에서 수정되었습니다.' : '다른 기기에서 삭제되었지만 이 기기에서 수정되었습니다.';
   $('conflict-content').textContent = store.find(next.uuid)?.content ?? '';
-  if (!dialog.open && !$('confirm-dialog').open && !$('blocked-dialog').open) dialog.showModal();
+  if (!dialog.open && !$('guide').open && !$('confirm-dialog').open && !$('blocked-dialog').open) dialog.showModal();
 }
 
 function answerConflict(choice) {
@@ -352,6 +352,108 @@ function answerConflict(choice) {
 }
 $('conflict-dialog').addEventListener('cancel', e => { e.preventDefault(); answerConflict('later'); });
 $('confirm-dialog').addEventListener('close', () => showConflicts());
+
+// ---------------------------------------------------------------- 연결 도우미 (처음 열면 한 단계씩 따라 하게 한다)
+
+const GUIDE_STEPS = ['phone', 'drive', 'folder', 'done'];
+const guide = {
+  step: 'phone', folder: null, message: '', busy: false,
+
+  show(step) {
+    this.step = step;
+    this.folder = null;
+    this.message = '';
+    this.render();
+    if (!$('guide').open) $('guide').showModal();
+  },
+
+  render() {
+    const button = (act, label, data = '', kind = 'primary') => `<button class="${kind}" data-act="${act}" ${data} ${this.busy ? 'disabled' : ''}>${label}</button>`;
+    const next = (step, label) => button('guide-step', label, `data-step="${step}"`);
+    const back = step => button('guide-step', '이전', `data-step="${step}"`, 'soft');
+    const pages = {
+      unsupported: () => `<h2>Edge나 Chrome에서 열어 주세요</h2>
+        <p>이 브라우저로는 폰과 연결할 수 없습니다. PC의 Edge나 Chrome에서 아래 주소를 열어 주세요.</p><blockquote>${esc(location.origin + location.pathname)}</blockquote>
+        <footer>${button('guide-close', '연결 없이 둘러보기', '', 'soft')}</footer>`,
+      phone: () => `<h2>1. 폰에서 동기화 켜기</h2>
+        <p>폰의 LockNote 설정에서 Google Drive의 <b>LockNote</b> 폴더로 동기화를 켜 주세요.</p>
+        <p>이미 켜져 있으면 바로 다음으로 넘어가세요.</p>
+        <footer>${button('guide-close', '나중에 하기', '', 'soft')}${next('drive', '켰어요, 다음')}</footer>`,
+      drive: () => `<h2>2. 이 PC에 Google Drive 준비</h2>
+        <ol><li>Google Drive가 없으면 아래 버튼으로 받아 설치하세요.</li><li><b>폰과 같은 구글 계정</b>으로 로그인하세요.</li><li>파일 탐색기의 <b>내 PC</b>에 Google Drive가 보이면 준비가 끝난 것입니다.</li></ol>
+        <p><a class="soft" href="https://www.google.com/drive/download/" target="_blank" rel="noopener">Google Drive 받기</a></p>
+        <footer>${back('phone')}${next('folder', '로그인했어요, 다음')}</footer>`,
+      folder: () => `<h2>3. LockNote 폴더 고르기</h2>
+        <ol><li>아래 <b>폴더 고르기</b>를 누르세요.</li><li><b>내 PC → Google Drive → 내 드라이브 → LockNote</b>를 고르세요.</li><li>브라우저가 물으면 <b>허용</b>을 누르세요.</li></ol>
+        ${this.message ? `<p class="warn-text" role="alert">${esc(this.message)}</p>` : ''}
+        <footer>${this.folder ? button('guide-use', '그래도 이 폴더 쓰기', '', 'soft') : settings.folder ? button('guide-close', '취소', '', 'soft') : back('drive')}${button('guide-pick', this.busy ? '확인하는 중…' : this.message ? '다시 고르기' : '폴더 고르기')}</footer>`,
+      done: () => `<h2>연결됐습니다</h2>
+        <p>${sync.status.remoteFiles ? `다른 기기와 연결되어 메모와 할 일 <b>${store.live().length}건</b>이 이 PC에 있습니다.` : '폴더를 연결했습니다. 폰에서 동기화하면 메모가 이 PC에 나타납니다.'}</p>
+        <p>LockNote가 열려 있는 동안 폰과 저절로 맞춰집니다.</p>
+        ${installPrompt ? `<p>앱으로 설치하면 바탕화면이나 시작 메뉴에서 바로 열 수 있습니다.</p>` : ''}
+        <footer>${installPrompt ? button('install', '앱으로 설치', '', 'soft') : ''}${button('guide-close', '시작하기')}</footer>`
+    };
+    const step = canSync() ? this.step : 'unsupported';
+    const at = GUIDE_STEPS.indexOf(step);
+    setHtml($('guide-body'), (at < 0 ? '' : `<div class="steps" aria-label="${GUIDE_STEPS.length}단계 중 ${at + 1}단계">${GUIDE_STEPS.map((_, i) => `<i class="${i <= at ? 'on' : ''}"></i>`).join('')}</div>`) + pages[step]());
+  },
+
+  async pick() {
+    let folder;
+    try { folder = await window.showDirectoryPicker({ id: 'locknote', mode: 'readwrite' }); }
+    catch (e) {
+      this.message = e.name === 'AbortError' ? '폴더를 고르지 않았거나 허용하지 않았습니다. 다시 골라 주세요.' : '폴더를 열지 못했습니다: ' + e.message;
+      this.render();
+      return;
+    }
+    this.busy = true;
+    this.folder = null;
+    this.message = '';
+    this.render();
+    try {
+      let found = await hasOtherDevice(folder);
+      if (!found) {
+        // 한 단계 위(내 드라이브)를 골랐으면 그 안의 LockNote 폴더를 쓴다
+        const inner = await folder.getDirectoryHandle('LockNote').catch(() => null);
+        if (inner && await hasOtherDevice(inner)) { folder = inner; found = true; }
+      }
+      if (found) { await this.connect(folder); return; }
+      this.folder = folder;
+      this.message = `"${folder.name}" 폴더에는 폰의 LockNote 파일이 없습니다. 다른 폴더를 골랐거나, 폰에서 아직 동기화하지 않은 것 같습니다.`;
+    } catch (e) {
+      this.message = '폴더를 읽지 못했습니다: ' + (e?.message ?? e);
+    } finally {
+      this.busy = false;
+      this.render();
+    }
+  },
+
+  async connect(folder) {
+    settings.folder = folder;
+    settings.syncOn = true;
+    await saveSettings();
+    await startSync();
+    this.busy = false;
+    if (sync.status.error || sync.status.needsPermission) {
+      this.folder = null;
+      this.message = sync.status.error ?? '폴더 접근이 허용되지 않았습니다. 다시 고르고 [허용]을 눌러 주세요.';
+      this.render();
+    } else this.show('done');
+  }
+};
+
+/** 폴더에 다른 기기가 쓴 동기화 파일이 있는지. */
+async function hasOtherDevice(folder) {
+  for await (const [name, handle] of folder.entries())
+    if (handle.kind === 'file' && /^locknote-.*\.json$/i.test(name) && name !== sync.ownName) return true;
+  return false;
+}
+
+$('guide').addEventListener('close', () => {
+  if (!settings.guideSeen) { settings.guideSeen = true; saveSettings(); }
+  render();
+  showConflicts();
+});
 
 // ---------------------------------------------------------------- 동작
 
@@ -389,19 +491,22 @@ const ACTIONS = {
       store.remove(doneTodos().map(m => m.uuid));
     }
   },
-  'pick-folder': async () => {
-    let folder;
-    try { folder = await window.showDirectoryPicker({ id: 'locknote', mode: 'readwrite' }); }
-    catch (e) { if (e.name !== 'AbortError') alert('폴더를 열지 못했습니다: ' + e.message); return; }
-    settings.folder = folder;
-    await saveSettings();
-    startSync();
-  },
+  'guide-open': () => guide.show(settings.folder ? 'folder' : 'phone'),
+  'guide-step': (_, d) => guide.show(d.step),
+  'guide-pick': () => guide.pick(),
+  'guide-use': () => guide.connect(guide.folder),
+  'guide-close': () => $('guide').close(),
   permit: async () => {
     if (await settings.folder.requestPermission({ mode: 'readwrite' }) === 'granted') startSync();
   },
   'sync-now': () => { editor.flush(); sync.run(); },
-  install: async () => { const p = installPrompt; installPrompt = null; await p.prompt(); render(); },
+  install: async () => {
+    const p = installPrompt;
+    installPrompt = null;
+    await p.prompt();
+    render();
+    if ($('guide').open) guide.render();
+  },
   'take-over': () => takeLock(true)
 };
 
@@ -455,7 +560,7 @@ document.addEventListener('pointerdown', endDrag);
 // ---------------------------------------------------------------- 시작
 
 let installPrompt = null;
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; if (store) render(); });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; if (!store) return; render(); if ($('guide').open) guide.render(); });
 
 function checkDay() {
   const now = localDate();
@@ -465,7 +570,7 @@ function checkDay() {
   render();
 }
 
-const startSync = () => { sync.configure(settings.folder, settings.syncOn && !!settings.folder); render(); };
+const startSync = () => { const done = sync.configure(settings.folder, settings.syncOn && !!settings.folder); render(); return done; };
 
 /** 두 창이 서로의 저장을 덮어쓰지 않도록 한 번에 한 창에서만 쓴다. */
 function takeLock(steal) {
@@ -508,6 +613,7 @@ async function start() {
   store.addEventListener('problem', render);
   sync.addEventListener('status', () => { renderNotice(); if (ui.tab === 'settings') renderSettings(); });
   startSync();
+  if (!settings.folder && !settings.guideSeen) guide.show('phone');
   showConflicts();
   setInterval(checkDay, 60000);
   document.addEventListener('visibilitychange', () => {

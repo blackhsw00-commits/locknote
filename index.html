@@ -90,7 +90,7 @@
         <div class="card">
           <h2>동기화</h2>
           <p id="sync-unsupported" class="warn-text" hidden>이 브라우저에서는 폴더 동기화를 쓸 수 없습니다. PC의 Edge나 Chrome에서 열어 주세요.</p>
-          <div class="setting"><div><b>동기화 폴더</b><small id="folder-name"></small></div><button class="soft" id="pick-folder" data-act="pick-folder">폴더 선택</button></div>
+          <div class="setting"><div><b>동기화 폴더</b><small id="folder-name"></small></div><button class="soft" id="pick-folder" data-act="guide-open">연결하기</button></div>
           <div class="setting"><div><b>동기화 켜기</b><small>폰 앱이 쓰는 Google Drive의 LockNote 폴더를 골라야 합니다.</small></div><label class="switch"><input type="checkbox" id="sync-on" aria-label="동기화 켜기"><i></i></label></div>
           <div class="setting"><div><b>마지막 동기화</b><small id="sync-info"></small></div><button class="soft" id="sync-now" data-act="sync-now">지금 동기화</button></div>
           <div class="setting"><div><b id="conflict-count"></b><small>다른 기기와 삭제·수정이 엇갈린 메모입니다.</small></div><button class="soft" id="conflict-open" data-act="conflict-open">확인하기</button></div>
@@ -137,6 +137,8 @@
 </div>
 
 <div id="toast" role="status" hidden><span></span><button data-act="undo">실행 취소</button></div>
+
+<dialog id="guide" aria-label="연결 도우미"><div id="guide-body"></div></dialog>
 
 <dialog id="conflict-dialog" aria-labelledby="conflict-title">
   <h2 id="conflict-title"><svg viewBox="0 0 24 24" class="icon warn"><use href="#i-warn"/></svg>확인이 필요한 메모</h2>

@@ -186,5 +186,16 @@ dialog { border: 1px solid var(--line); border-radius: 18px; background: var(--s
 dialog::backdrop { background: #0006; }
 dialog h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+#guide { width: min(520px, calc(100vw - 32px)); padding: 26px; }
+#guide h2 { font-size: 20px; margin: 14px 0 8px; }
+#guide p { margin-bottom: 10px; }
+#guide ol { margin: 0 0 12px; padding-left: 22px; }
+#guide li { margin: 5px 0; }
+#guide .primary { min-height: 44px; padding: 0 20px; }
+#guide a.soft { text-decoration: none; border-radius: 10px; }
+#guide .warn-text { padding: 10px 14px; border-radius: 10px; background: light-dark(#c62f2f14, #ff9a941f); }
+.steps { display: flex; gap: 6px; }
+.steps i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+.steps i.on { background: var(--accent-text); }
 blockquote { margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--hover); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 200px; overflow: auto; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
